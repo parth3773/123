@@ -28,7 +28,7 @@ jobs:
         run: |
           echo "JAVA_HOME=${JAVA_HOME:-<unset>}"
           java -version
-          RAW_VERSION=$(java -version 2>&1 | head -n 1 | sed -nE 's/.*version "([^"]+)".*/\1/p')
+          RAW_VERSION=$(java -version 2>&1 | sed -nE 's/.*version "([^"]+)".*/\1/p' | head -n 1)
           if [ -z "$RAW_VERSION" ]; then
             echo "::error::Unable to detect the active Java version."
             exit 1
@@ -46,6 +46,32 @@ jobs:
           if [ "$JAVA_MAJOR" -lt 17 ]; then
             echo "::error::Java 17 or newer is required, but detected Java $JAVA_MAJOR."
             exit 1
+          fi
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using Android SDK at: $SDK_ROOT"
+          mkdir -p "$SDK_ROOT/licenses"
+          SDKMANAGER_BIN=""
+          for candidate in \
+            "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "$SDK_ROOT/cmdline-tools/bin/sdkmanager" \
+            "$(command -v sdkmanager || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              SDKMANAGER_BIN="$candidate"
+              break
+            fi
+          done
+          if [ -n "$SDKMANAGER_BIN" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER_BIN" --sdk_root="$SDK_ROOT" --licenses >/dev/null || true
+            set -o pipefail
+          else
+            echo "::warning::sdkmanager not found; relying on preinstalled SDK licenses."
           fi
 
       - name: Set up Gradle 9.3.1
