@@ -20,6 +20,7 @@ import com.example.data.ai.BotChatMessage
 import com.example.data.ai.BotRole
 import com.example.data.ai.DocumentOcrService
 import com.example.data.ai.FarmingHelpBotService
+import com.example.data.ai.GroundingSource
 import com.example.data.ai.OcrDocType
 import com.example.data.ai.OcrExtractionResult
 import com.example.data.export.ExportColumn
@@ -862,22 +863,60 @@ class KrushidhanViewModel(
             _streamingBotMessageId.value = assistantMsgId
 
             val accumulated = StringBuilder()
+            val collectedQueries = linkedSetOf<String>()
+            val collectedSources = linkedMapOf<String, GroundingSource>()
             try {
                 withTimeout(60_000L) {
                     botService.sendMessageStream(role, trimmed, decodedBitmap).collect { chunk ->
                         val chunkText = chunk.text.orEmpty()
                         if (chunkText.isNotEmpty()) {
                             accumulated.append(chunkText)
-                            updateBotMessageText(role, assistantMsgId, accumulated.toString(), isError = false)
+                        }
+                        val grounding = chunk.candidates.firstOrNull()?.groundingMetadata
+                        var metadataUpdated = false
+                        if (grounding != null) {
+                            grounding.webSearchQueries.forEach { query ->
+                                val cleanQuery = query.trim()
+                                if (cleanQuery.isNotEmpty() && collectedQueries.add(cleanQuery)) {
+                                    metadataUpdated = true
+                                }
+                            }
+                            grounding.groundingChunks.forEach { gChunk ->
+                                val web = gChunk.web
+                                val uri = web?.uri?.trim().orEmpty()
+                                if (uri.isNotEmpty() && !collectedSources.containsKey(uri)) {
+                                    val domain = web?.domain?.trim().orEmpty()
+                                    val title = web?.title?.trim().orEmpty()
+                                        .ifBlank { domain.ifBlank { uri } }
+                                    collectedSources[uri] = GroundingSource(
+                                        title = title,
+                                        uri = uri,
+                                        domain = domain
+                                    )
+                                    metadataUpdated = true
+                                }
+                            }
+                        }
+                        if (chunkText.isNotEmpty() || metadataUpdated) {
+                            updateBotMessage(
+                                role = role,
+                                msgId = assistantMsgId,
+                                newText = accumulated.toString(),
+                                isError = false,
+                                queries = collectedQueries.toList(),
+                                sources = collectedSources.values.toList()
+                            )
                         }
                     }
                 }
                 if (accumulated.isBlank()) {
-                    updateBotMessageText(
-                        role,
-                        assistantMsgId,
-                        "માફ કરશો, AI તરફથી ખાલી જવાબ મળ્યો. કૃપા કરીને ફરી પ્રયાસ કરો.",
-                        isError = true
+                    updateBotMessage(
+                        role = role,
+                        msgId = assistantMsgId,
+                        newText = "માફ કરશો, AI તરફથી ખાલી જવાબ મળ્યો. કૃપા કરીને ફરી પ્રયાસ કરો.",
+                        isError = true,
+                        queries = collectedQueries.toList(),
+                        sources = collectedSources.values.toList()
                     )
                 }
             } catch (e: TimeoutCancellationException) {
@@ -887,17 +926,26 @@ class KrushidhanViewModel(
                 } else {
                     "Request timed out after 60 seconds. Please check internet connection and try again."
                 }
-                updateBotMessageText(role, assistantMsgId, msg, isError = accumulated.isBlank())
+                updateBotMessage(
+                    role = role,
+                    msgId = assistantMsgId,
+                    newText = msg,
+                    isError = accumulated.isBlank(),
+                    queries = collectedQueries.toList(),
+                    sources = collectedSources.values.toList()
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("KrushidhanBot", "Gemini chat failed", e)
                 val errorText = e.localizedMessage ?: "AI chat failed. Check internet & App Check configuration."
-                updateBotMessageText(
-                    role,
-                    assistantMsgId,
-                    if (accumulated.isNotBlank()) "$accumulated\n\nError: $errorText" else "Error: $errorText",
-                    isError = accumulated.isBlank()
+                updateBotMessage(
+                    role = role,
+                    msgId = assistantMsgId,
+                    newText = if (accumulated.isNotBlank()) "$accumulated\n\nError: $errorText" else "Error: $errorText",
+                    isError = accumulated.isBlank(),
+                    queries = collectedQueries.toList(),
+                    sources = collectedSources.values.toList()
                 )
             } finally {
                 _streamingBotMessageId.value = null
@@ -913,10 +961,24 @@ class KrushidhanViewModel(
         }
     }
 
-    private fun updateBotMessageText(role: BotRole, msgId: String, newText: String, isError: Boolean) {
+    private fun updateBotMessage(
+        role: BotRole,
+        msgId: String,
+        newText: String,
+        isError: Boolean,
+        queries: List<String> = emptyList(),
+        sources: List<GroundingSource> = emptyList()
+    ) {
         val updater: (List<BotChatMessage>) -> List<BotChatMessage> = { list ->
             list.map { item ->
-                if (item.id == msgId) item.copy(text = newText, isError = isError) else item
+                if (item.id == msgId) {
+                    item.copy(
+                        text = newText,
+                        isError = isError,
+                        webSearchQueries = queries,
+                        groundingSources = sources
+                    )
+                } else item
             }
         }
         when (role) {

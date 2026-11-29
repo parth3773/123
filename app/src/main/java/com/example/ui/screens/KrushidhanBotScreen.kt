@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,9 +8,12 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.Close
@@ -37,7 +42,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -90,10 +98,11 @@ import java.util.Date
 import java.util.Locale
 
 private val FARMING_QUICK_PROMPTS = listOf(
+    "આજના ગુજરાત APMC કપાસ અને મગફળી બજાર ભાવ જણાવો",
+    "આજનું ગુજરાત હવામાન અને વરસાદની આગાહી જણાવો",
+    "iKhedut અને PM-KISAN ખેડૂત યોજનાની તાજી માહિતી આપો",
     "કપાસમાં પાન વળવા અને સફેદ માખીનો ઉપાય જણાવો",
-    "મગફળીમાં પાન પીળા પડે છે તો શું દવા કે ખાતર આપવું?",
-    "જીરું અને ઘઉંમાં રોગ અટકાવવા માટે ખાતર અને પાણીની સલાહ આપો",
-    "ખેતરની માટી અને ઓર્ગેનિક ખેતી માટે માર્ગદર્શન આપો"
+    "મગફળીમાં પાન પીળા પડે છે તો શું દવા કે ખાતર આપવું?"
 )
 
 private val HELP_QUICK_PROMPTS = listOf(
@@ -300,6 +309,14 @@ fun KrushidhanBotScreen(
                                 clipboard.setText(AnnotatedString(msg.text))
                                 viewModel.showMessage("Reply copied")
                             }
+                        },
+                        onOpenUrl = { url ->
+                            try {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                viewModel.showMessage("Unable to open link (${e.localizedMessage})")
+                            }
                         }
                     )
                 }
@@ -475,12 +492,14 @@ fun KrushidhanBotScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChatMessageBubble(
     message: BotChatMessage,
     role: BotRole,
     isCurrentlyStreaming: Boolean,
-    onCopy: () -> Unit
+    onCopy: () -> Unit,
+    onOpenUrl: (String) -> Unit
 ) {
     val timeLabel = remember(message.timestampMillis) {
         SimpleDateFormat("HH:mm", Locale.US).format(Date(message.timestampMillis))
@@ -555,9 +574,9 @@ private fun ChatMessageBubble(
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         Text(
                             text = if (role == BotRole.FARMING_CROP_DOCTOR) {
-                                "પાકની તપાસ ચાલુ છે..."
+                                "પાકની તપાસ અને Google Search ચાલુ છે..."
                             } else {
-                                "Thinking..."
+                                "Searching & Thinking..."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -575,6 +594,107 @@ private fun ChatMessageBubble(
                             style = MaterialTheme.typography.bodyMedium,
                             color = contentColor
                         )
+                    }
+                }
+
+                if (!message.isUser && !message.isError &&
+                    (message.groundingSources.isNotEmpty() || message.webSearchQueries.isNotEmpty())
+                ) {
+                    HorizontalDivider(
+                        color = LeafGreen.copy(alpha = 0.2f),
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = "Google Search Grounded",
+                                tint = ForestGreenDark,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Google Search • Live Sources",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = ForestGreenDark
+                            )
+                        }
+                        if (message.groundingSources.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                message.groundingSources.take(5).forEach { source ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                        border = BorderStroke(0.75.dp, LeafGreen.copy(alpha = 0.35f)),
+                                        modifier = Modifier.clickable { onOpenUrl(source.uri) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = source.title,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ForestGreenDark,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 200.dp)
+                                            )
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                contentDescription = "Open source",
+                                                tint = ForestGreenDark,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (message.webSearchQueries.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                message.webSearchQueries.take(3).forEach { query ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                        modifier = Modifier.clickable {
+                                            onOpenUrl("https://www.google.com/search?q=${Uri.encode(query)}")
+                                        }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.TravelExplore,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = query,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.widthIn(max = 210.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 

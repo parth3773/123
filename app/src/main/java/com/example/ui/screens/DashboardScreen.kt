@@ -312,7 +312,7 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "પાકનો ફોટો મોકલી રોગ-જીવાત તપાસો અથવા એપ મદદ મેળવો",
+                                text = "પાકનો ફોટો, બજાર ભાવ, હવામાન અને યોજનાની તાજી માહિતી (Google Search)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
