@@ -1,0 +1,6 @@
+{
+  "name": "KRUSHIDHAN",
+  "description": "Farmer management system for Krushidhan Producer Company Limited across Gujarat with AI document OCR, bank/IFSC directory, Excel export, WhatsApp messaging, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

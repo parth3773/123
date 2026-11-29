@@ -1,0 +1,409 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function optStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Helpers ---
+
+    function isValidUserWorkspace(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.organizationName is string && data.organizationName.size() <= 160 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFarmer(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.farmerCode is string && data.farmerCode.size() >= 1 && data.farmerCode.size() <= 40 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 150 &&
+             data.mobile is string && data.mobile.size() <= 20 &&
+             data.village is string && data.village.size() <= 100 &&
+             data.taluka is string && data.taluka.size() <= 100 &&
+             data.district is string && data.district.size() <= 100 &&
+             data.archived is bool &&
+             data.active is bool &&
+             data.favorite is bool &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
+             (!('bankAccountEncrypted' in data) || (data.bankAccountEncrypted is string && data.bankAccountEncrypted.size() <= 500)) &&
+             (!('aadhaarEncrypted' in data) || (data.aadhaarEncrypted is string && data.aadhaarEncrypted.size() <= 500)) &&
+             (!('panEncrypted' in data) || (data.panEncrypted is string && data.panEncrypted.size() <= 500)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             (!('customFieldsJson' in data) || (data.customFieldsJson is string && data.customFieldsJson.size() <= 4000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBankBranch(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.ifsc is string && data.ifsc.size() >= 4 && data.ifsc.size() <= 20 &&
+             data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 150 &&
+             data.branchName is string && data.branchName.size() >= 1 && data.branchName.size() <= 150 &&
+             data.verified is bool &&
+             optStr(data, 'address', 400) &&
+             optStr(data, 'city', 100) &&
+             optStr(data, 'district', 100) &&
+             optStr(data, 'state', 80) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLocation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.district is string && data.district.size() >= 1 && data.district.size() <= 100 &&
+             data.taluka is string && data.taluka.size() >= 1 && data.taluka.size() <= 100 &&
+             data.village is string && data.village.size() >= 1 && data.village.size() <= 120 &&
+             optStr(data, 'pinCode', 12) &&
+             optStr(data, 'districtGu', 120) &&
+             optStr(data, 'talukaGu', 120) &&
+             optStr(data, 'villageGu', 140) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidStaffMember(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120 &&
+             data.role in ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'DATA_ENTRY', 'VIEWER'] &&
+             data.active is bool &&
+             optStr(data, 'phone', 20) &&
+             optStr(data, 'email', 200) &&
+             optStr(data, 'pinHash', 128) &&
+             optStr(data, 'permissionsJson', 2000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+             data.staffName is string && data.staffName.size() <= 120 &&
+             data.staffRole is string && data.staffRole.size() <= 40 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidWhatsappLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 100000 &&
+             data.deliveredCount is int && data.deliveredCount >= 0 && data.deliveredCount <= 100000 &&
+             data.failedCount is int && data.failedCount >= 0 && data.failedCount <= 100000 &&
+             data.channel is string && data.channel.size() >= 1 && data.channel.size() <= 60 &&
+             data.messagePreview is string && data.messagePreview.size() >= 1 && data.messagePreview.size() <= 2000 &&
+             data.status is string && data.status.size() >= 1 && data.status.size() <= 40 &&
+             data.staffName is string && data.staffName.size() <= 120 &&
+             optStr(data, 'filterSummary', 300) &&
+             optStr(data, 'failedDetails', 2000) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReminder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.completed is bool &&
+             optStr(data, 'farmerId', 128) &&
+             optStr(data, 'farmerName', 150) &&
+             optStr(data, 'notes', 1000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCloudBackup(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 160 &&
+             data.farmerCount is int && data.farmerCount >= 0 && data.farmerCount <= 500000 &&
+             data.payloadJson is string && data.payloadJson.size() >= 2 && data.payloadJson.size() <= 900000 &&
+             data.checksum is string && data.checksum.size() >= 1 && data.checksum.size() <= 128 &&
+             data.createdBy is string && data.createdBy.size() <= 120 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidWorkspaceSetting(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.settingKey is string && data.settingKey.size() >= 1 && data.settingKey.size() <= 80 &&
+             data.configJson is string && data.configJson.size() >= 2 && data.configJson.size() <= 20000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFarmerPlot(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.farmerId is string && isValidId(data.farmerId) &&
+             data.plotName is string && data.plotName.size() >= 1 && data.plotName.size() <= 140 &&
+             data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 120 &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             (!('areaValue' in data) || (data.areaValue is number && data.areaValue >= 0 && data.areaValue <= 100000)) &&
+             optStr(data, 'surveyNumber', 60) &&
+             optStr(data, 'season', 40) &&
+             optStr(data, 'areaUnit', 30) &&
+             optStr(data, 'irrigationType', 50) &&
+             optStr(data, 'sowingDate', 40) &&
+             optStr(data, 'notes', 1000) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'organizationName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'organizationName', 'createdAt', 'updatedAt']) &&
+                       isValidUserWorkspace(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserWorkspace(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'organizationName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /farmers/{farmerId} {
+        allow get: if isOwner(userId) && isValidId(farmerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(farmerId) &&
+                         incoming().keys().hasAll(['userId', 'farmerCode', 'fullName', 'mobile', 'village', 'taluka', 'district', 'archived', 'active', 'favorite', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'farmerCode', 'fullName', 'fatherName', 'surname', 'mobile',
+                           'alternateMobile', 'whatsappNumber', 'gender', 'dob', 'address',
+                           'village', 'taluka', 'district', 'pinCode', 'registrationDate', 'photoDocId',
+                           'accountHolderName', 'bankAccountMasked', 'bankAccountEncrypted',
+                           'ifscCode', 'bankName', 'branchName', 'bankAddress', 'accountType',
+                           'aadhaarMasked', 'aadhaarEncrypted', 'panMasked', 'panEncrypted',
+                           'aadhaarFrontDocId', 'aadhaarBackDocId', 'panDocId', 'passbookDocId', 'additionalDocId',
+                           'notes', 'customFieldsJson', 'lastModifiedByStaff', 'lastModifiedByRole',
+                           'archived', 'active', 'favorite', 'archivedAt', 'archivedBy', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidFarmer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(farmerId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFarmer(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'farmerCode', 'fullName', 'fatherName', 'surname', 'mobile',
+                           'alternateMobile', 'whatsappNumber', 'gender', 'dob', 'address',
+                           'village', 'taluka', 'district', 'pinCode', 'registrationDate', 'photoDocId',
+                           'accountHolderName', 'bankAccountMasked', 'bankAccountEncrypted',
+                           'ifscCode', 'bankName', 'branchName', 'bankAddress', 'accountType',
+                           'aadhaarMasked', 'aadhaarEncrypted', 'panMasked', 'panEncrypted',
+                           'aadhaarFrontDocId', 'aadhaarBackDocId', 'panDocId', 'passbookDocId', 'additionalDocId',
+                           'notes', 'customFieldsJson', 'lastModifiedByStaff', 'lastModifiedByRole',
+                           'archived', 'active', 'favorite', 'archivedAt', 'archivedBy', 'updatedAt'
+                         ]);
+
+        // Soft-delete / archive only in normal operations; hard delete restricted to archived records by owner
+        allow delete: if isOwner(userId) && isValidId(farmerId) && existing().archived == true;
+      }
+
+      match /banks/{bankId} {
+        allow get: if isOwner(userId) && isValidId(bankId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(bankId) &&
+                         incoming().keys().hasAll(['userId', 'ifsc', 'bankName', 'branchName', 'verified', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'ifsc', 'bankName', 'branchName', 'address', 'city', 'district', 'state', 'verified', 'createdAt', 'updatedAt']) &&
+                         isValidBankBranch(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(bankId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBankBranch(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['ifsc', 'bankName', 'branchName', 'address', 'city', 'district', 'state', 'verified', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bankId);
+      }
+
+      match /locations/{locationId} {
+        allow get: if isOwner(userId) && isValidId(locationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(locationId) &&
+                         incoming().keys().hasAll(['userId', 'district', 'taluka', 'village', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'district', 'taluka', 'village', 'pinCode', 'districtGu', 'talukaGu', 'villageGu', 'createdAt', 'updatedAt']) &&
+                         isValidLocation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(locationId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLocation(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['district', 'taluka', 'village', 'pinCode', 'districtGu', 'talukaGu', 'villageGu', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(locationId);
+      }
+
+      match /staff/{staffId} {
+        allow get: if isOwner(userId) && isValidId(staffId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(staffId) &&
+                         incoming().keys().hasAll(['userId', 'staffName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'staffName', 'role', 'phone', 'email', 'active', 'pinHash', 'permissionsJson', 'createdAt', 'updatedAt']) &&
+                         isValidStaffMember(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(staffId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidStaffMember(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['staffName', 'role', 'phone', 'email', 'active', 'pinHash', 'permissionsJson', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(staffId);
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'action', 'entityType', 'entityId', 'summary', 'staffName', 'staffRole', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'action', 'entityType', 'entityId', 'summary', 'staffName', 'staffRole', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId);
+
+        // Audit logs are immutable
+        allow update, delete: if false;
+      }
+
+      match /whatsapp_logs/{msgId} {
+        allow get: if isOwner(userId) && isValidId(msgId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(msgId) &&
+                         incoming().keys().hasAll(['userId', 'recipientCount', 'deliveredCount', 'failedCount', 'channel', 'messagePreview', 'status', 'staffName', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'recipientCount', 'deliveredCount', 'failedCount', 'channel', 'messagePreview', 'filterSummary', 'status', 'failedDetails', 'staffName', 'createdAt']) &&
+                         isValidWhatsappLog(incoming(), userId);
+
+        allow update, delete: if false;
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isOwner(userId) && isValidId(reminderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'dueAtMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmerId', 'farmerName', 'title', 'notes', 'dueAtMillis', 'completed', 'createdAt', 'updatedAt']) &&
+                         isValidReminder(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reminderId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidReminder(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['farmerId', 'farmerName', 'title', 'notes', 'dueAtMillis', 'completed', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reminderId);
+      }
+
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(backupId) &&
+                         incoming().keys().hasAll(['userId', 'label', 'farmerCount', 'payloadJson', 'checksum', 'createdBy', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'label', 'farmerCount', 'payloadJson', 'checksum', 'createdBy', 'createdAt']) &&
+                         isValidCloudBackup(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(backupId);
+      }
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().keys().hasAll(['userId', 'settingKey', 'configJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'settingKey', 'configJson', 'createdAt', 'updatedAt']) &&
+                         isValidWorkspaceSetting(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(settingId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidWorkspaceSetting(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['settingKey', 'configJson', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /farmer_plots/{plotId} {
+        allow get: if isOwner(userId) && isValidId(plotId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(plotId) &&
+                         incoming().keys().hasAll(['userId', 'farmerId', 'plotName', 'cropName', 'latitude', 'longitude', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'farmerId', 'plotName', 'surveyNumber', 'cropName', 'season', 'areaValue', 'areaUnit', 'latitude', 'longitude', 'irrigationType', 'sowingDate', 'notes', 'createdAt', 'updatedAt']) &&
+                         isValidFarmerPlot(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(plotId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().farmerId == existing().farmerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidFarmerPlot(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['plotName', 'surveyNumber', 'cropName', 'season', 'areaValue', 'areaUnit', 'latitude', 'longitude', 'irrigationType', 'sowingDate', 'notes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(plotId);
+      }
+    }
+  }
+}

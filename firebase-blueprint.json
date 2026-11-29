@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root workspace profile for an authenticated Krushidhan user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Verified user email" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "organizationName": { "type": "string", "description": "Producer company name" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "email", "displayName", "organizationName", "createdAt", "updatedAt"]
+    },
+    "Farmer": {
+      "title": "Farmer",
+      "description": "Complete farmer profile synced with cloud workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "farmerCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "surname": { "type": "string" },
+        "mobile": { "type": "string" },
+        "alternateMobile": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "gender": { "type": "string" },
+        "dob": { "type": "string" },
+        "address": { "type": "string" },
+        "village": { "type": "string" },
+        "taluka": { "type": "string" },
+        "district": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "registrationDate": { "type": "string" },
+        "photoDocId": { "type": "string" },
+        "accountHolderName": { "type": "string" },
+        "bankAccountMasked": { "type": "string" },
+        "bankAccountEncrypted": { "type": "string" },
+        "ifscCode": { "type": "string" },
+        "bankName": { "type": "string" },
+        "branchName": { "type": "string" },
+        "bankAddress": { "type": "string" },
+        "accountType": { "type": "string" },
+        "aadhaarMasked": { "type": "string" },
+        "aadhaarEncrypted": { "type": "string" },
+        "panMasked": { "type": "string" },
+        "panEncrypted": { "type": "string" },
+        "aadhaarFrontDocId": { "type": "string" },
+        "aadhaarBackDocId": { "type": "string" },
+        "panDocId": { "type": "string" },
+        "passbookDocId": { "type": "string" },
+        "additionalDocId": { "type": "string" },
+        "notes": { "type": "string" },
+        "customFieldsJson": { "type": "string" },
+        "lastModifiedByStaff": { "type": "string" },
+        "lastModifiedByRole": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "favorite": { "type": "boolean" },
+        "archivedAt": { "type": "string" },
+        "archivedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "farmerCode", "fullName", "mobile", "village", "taluka", "district", "archived", "active", "favorite", "createdAt", "updatedAt"]
+    },
+    "BankBranch": {
+      "title": "BankBranch",
+      "description": "Custom or imported bank and IFSC branch record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ifsc": { "type": "string" },
+        "bankName": { "type": "string" },
+        "branchName": { "type": "string" },
+        "address": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "ifsc", "bankName", "branchName", "verified", "createdAt", "updatedAt"]
+    },
+    "GujaratLocation": {
+      "title": "GujaratLocation",
+      "description": "Custom or imported Gujarat district, taluka, village, and PIN entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "district": { "type": "string" },
+        "taluka": { "type": "string" },
+        "village": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "districtGu": { "type": "string" },
+        "talukaGu": { "type": "string" },
+        "villageGu": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "district", "taluka", "village", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff user and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "staffName": { "type": "string" },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "MANAGER", "DATA_ENTRY", "VIEWER"] },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "active": { "type": "boolean" },
+        "pinHash": { "type": "string" },
+        "permissionsJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "staffName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity audit log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "staffName": { "type": "string" },
+        "staffRole": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "entityType", "entityId", "summary", "staffName", "staffRole", "createdAt"]
+    },
+    "WhatsappLog": {
+      "title": "WhatsappLog",
+      "description": "WhatsApp messaging campaign record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "recipientCount": { "type": "integer" },
+        "deliveredCount": { "type": "integer" },
+        "failedCount": { "type": "integer" },
+        "channel": { "type": "string" },
+        "messagePreview": { "type": "string" },
+        "filterSummary": { "type": "string" },
+        "status": { "type": "string" },
+        "failedDetails": { "type": "string" },
+        "staffName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "recipientCount", "deliveredCount", "failedCount", "channel", "messagePreview", "status", "staffName", "createdAt"]
+    },
+    "Reminder": {
+      "title": "Reminder",
+      "description": "Farmer follow-up reminder.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "dueAtMillis": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dueAtMillis", "completed", "createdAt", "updatedAt"]
+    },
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Cloud database backup snapshot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "farmerCount": { "type": "integer" },
+        "payloadJson": { "type": "string" },
+        "checksum": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "farmerCount", "payloadJson", "checksum", "createdBy", "createdAt"]
+    },
+    "WorkspaceSetting": {
+      "title": "WorkspaceSetting",
+      "description": "Configurable field rules and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "settingKey": { "type": "string" },
+        "configJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "settingKey", "configJson", "createdAt", "updatedAt"]
+    },
+    "FarmerPlot": {
+      "title": "FarmerPlot",
+      "description": "Farmer land plot GPS location and planted crop (fasal) record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "plotName": { "type": "string" },
+        "surveyNumber": { "type": "string" },
+        "cropName": { "type": "string" },
+        "season": { "type": "string" },
+        "areaValue": { "type": "number" },
+        "areaUnit": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "irrigationType": { "type": "string" },
+        "sowingDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "farmerId", "plotName", "cropName", "latitude", "longitude", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Authenticated user workspace document"
+    },
+    "/users/{userId}/farmers/{farmerId}": {
+      "schema": { "$ref": "#/entities/Farmer" },
+      "description": "Farmer master records scoped to user workspace"
+    },
+    "/users/{userId}/banks/{bankId}": {
+      "schema": { "$ref": "#/entities/BankBranch" },
+      "description": "Custom or imported bank & IFSC records"
+    },
+    "/users/{userId}/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/GujaratLocation" },
+      "description": "Custom or imported Gujarat locations"
+    },
+    "/users/{userId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff roles and access permissions"
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable activity audit log"
+    },
+    "/users/{userId}/whatsapp_logs/{msgId}": {
+      "schema": { "$ref": "#/entities/WhatsappLog" },
+      "description": "WhatsApp messaging campaign logs"
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/Reminder" },
+      "description": "Farmer follow-up reminders"
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "Cloud backup snapshots"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSetting" },
+      "description": "Field configuration and workspace settings"
+    },
+    "/users/{userId}/farmer_plots/{plotId}": {
+      "schema": { "$ref": "#/entities/FarmerPlot" },
+      "description": "Farmer land plot satellite GPS locations and planted crops"
+    }
+  }
+}
